@@ -59,12 +59,23 @@ class ReciboService
     /** Texto plano del recibo para WhatsApp (con *negrita*). */
     public function textoWhatsapp(array $d): string
     {
-        return implode("\n", [
+        $l = [
             '*RECIBO DE PAGO*',
-            $d['cuota_texto'],
-            '*Valor pagado: '.self::dinero($d['valor']).'*',
-            'Cobrador: '.$d['cobrador'],
-        ]);
+            "Fecha: {$d['fecha']} {$d['hora']}",
+            "Cliente: {$d['cliente']}",
+        ];
+        if ($d['documento']) {
+            $l[] = "Documento: {$d['documento']}";
+        }
+        $l[] = '';
+        $l[] = $d['cuota_texto'];
+        $l[] = '*Valor pagado: '.self::dinero($d['valor']).'*';
+        if ($d['renovacion']) {
+            $l[] = '(Renovación, sin efectivo)';
+        }
+        $l[] = 'Cobrador: '.$d['cobrador'];
+
+        return implode("\n", $l);
     }
 
     /** «Cuota 3 de 20», «Cuotas 2 a 4 de 20» o «Abono a la cuota 3 de 20». */
@@ -97,12 +108,21 @@ class ReciboService
         $l = [
             ['t' => 'RECIBO DE PAGO', 'a' => 'c', 'b' => true],
             $sep,
-            ['t' => $d['cuota_texto'], 'a' => 'c', 'b' => true],
-            ['t' => 'VALOR PAGADO', 'a' => 'c'],
-            ['t' => self::dinero($d['valor']), 'a' => 'c', 'b' => true, 'g' => true],
-            ['t' => 'Cobrador: '.$d['cobrador'], 'a' => 'c'],
-            $sep,
+            ['t' => "Fecha: {$d['fecha']} {$d['hora']}"],
+            ['t' => 'Cliente: '.$d['cliente']],
         ];
+        if ($d['documento']) {
+            $l[] = ['t' => 'Documento: '.$d['documento']];
+        }
+        $l[] = $sep;
+        $l[] = ['t' => $d['cuota_texto'], 'a' => 'c', 'b' => true];
+        $l[] = ['t' => 'VALOR PAGADO', 'a' => 'c'];
+        $l[] = ['t' => self::dinero($d['valor']), 'a' => 'c', 'b' => true, 'g' => true];
+        if ($d['renovacion']) {
+            $l[] = ['t' => '(Renovación, sin efectivo)', 'a' => 'c'];
+        }
+        $l[] = ['t' => 'Cobrador: '.$d['cobrador'], 'a' => 'c'];
+        $l[] = $sep;
 
         return array_map(fn ($x) => $x + ['a' => 'l', 'b' => false, 'g' => false], $l);
     }

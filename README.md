@@ -37,7 +37,7 @@ Config: `COBROS_BLOQUEAR_SIN_BASE=true|false` en `.env` (rechazar o solo adverti
 
 ## Recibo de pago
 
-Al registrar un pago se abre el recibo, solo con la cuota pagada (ej. «Cuota 1 de 20»), el valor pagado y el cobrador:
+Al registrar un pago se abre el recibo: fecha y hora, cliente y documento, la cuota pagada (ej. «Cuota 1 de 20»), el valor pagado y el cobrador (y «Renovación, sin efectivo» si aplica):
 
 - **Enviar foto / PDF por WhatsApp**: arma la imagen (o un PDF de 58 mm) del recibo y abre Compartir del celular → WhatsApp → contacto. En computador, la descarga para adjuntarla.
 - **o enviar como texto**: abre el chat del cliente con el recibo escrito; si no tiene teléfono, deja elegir el contacto.

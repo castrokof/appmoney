@@ -20,6 +20,12 @@
     <div class="card card-soft ticket mb-3"><div class="card-body text-center">
         <div class="fw-bold">RECIBO DE PAGO</div>
         <div class="sep"></div>
+        <div class="text-start">
+            <div>Fecha: {{ $d['fecha'] }} {{ $d['hora'] }}</div>
+            <div>Cliente: {{ $d['cliente'] }}</div>
+            @if ($d['documento'])<div>Documento: {{ $d['documento'] }}</div>@endif
+        </div>
+        <div class="sep"></div>
         <div class="fw-bold">{{ $d['cuota_texto'] }}</div>
         <div class="mt-2">VALOR PAGADO</div>
         <div class="grande">{{ \App\Services\ReciboService::dinero($d['valor']) }}</div>

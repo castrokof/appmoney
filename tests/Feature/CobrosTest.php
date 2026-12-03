@@ -701,7 +701,7 @@ class CobrosTest extends TestCase
         ]);
     }
 
-    public function test_registrar_pago_devuelve_el_recibo_con_cuota_valor_y_cobrador(): void
+    public function test_registrar_pago_devuelve_el_recibo_con_fecha_cliente_cuota_valor_y_cobrador(): void
     {
         $u = $this->cobrador();
         $u->update(['name' => 'Pedro Cobrador']);
@@ -717,7 +717,9 @@ class CobrosTest extends TestCase
             ->assertSee('Cuota 1 de 10')
             ->assertSee('$12000')
             ->assertSee('Pedro Cobrador')
-            ->assertDontSee('9876501')           // ya no lleva documento ni saldo
+            ->assertSee('Rosa Pérez')
+            ->assertSee('Documento: 9876501')
+            ->assertSee('Fecha: '.today()->format('d/m/Y'))
             ->assertDontSee('Saldo pendiente')
             ->assertSee('wa.me/573001234567', false); // con indicativo de Colombia
     }
@@ -773,6 +775,22 @@ class CobrosTest extends TestCase
             ->assertSee('https://wa.me/?text=', false)
             ->assertSee('data-sin-numero="1"', false)
             ->assertSee('elige el contacto en WhatsApp');
+    }
+
+    public function test_recibo_de_renovacion_avisa_que_no_hubo_efectivo(): void
+    {
+        $u = $this->cobrador();
+        $p = $this->prestamo($u);
+        app(PagoService::class)->aplicar($p, 84000, today()->toDateString(), $u->id);
+        $this->actingAs($u)->post(route('prestamos.renovar', $p->id), [
+            'monto' => 100000, 'valor_cuota' => 15000, 'num_cuotas' => 10, 'fecha_inicio' => today()->addDay()->toDateString(),
+        ])->assertRedirect();
+
+        $recibos = app(\App\Services\ReciboService::class);
+        $d = $recibos->datos($p->pagos()->where('renovacion', true)->firstOrFail());
+
+        $this->assertStringContainsString('Renovación, sin efectivo', $recibos->textoWhatsapp($d));
+        $this->assertContains('(Renovacion, sin efectivo)', array_column($recibos->lineasTermica($d), 't'));
     }
 }
 
