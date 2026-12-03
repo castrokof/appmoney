@@ -700,4 +700,63 @@ class CobrosTest extends TestCase
             'valor_cuota' => 10000, 'num_cuotas' => 10, 'frecuencia' => 'semanal', 'fecha_inicio' => today()->toDateString(),
         ]);
     }
+
+    public function test_registrar_pago_devuelve_el_recibo_con_los_datos(): void
+    {
+        $u = $this->cobrador();
+        $cliente = Cliente::create(['user_id' => $u->id, 'nombres' => 'Rosa', 'apellidos' => 'Pérez', 'documento' => '123456', 'telefono' => '300 123 4567']);
+        $p = $this->prestamo($u, ['cliente_id' => $cliente->id]);
+
+        $r = $this->actingAs($u)->postJson(route('pagos.store', $p->id), ['valor' => 30000])->assertOk();
+        $url = $r->json('recibo_url');
+        $this->assertNotEmpty($url);
+
+        $this->actingAs($u)->get($url)->assertOk()
+            ->assertSee('RECIBO DE PAGO')
+            ->assertSee('Rosa Pérez')
+            ->assertSee('$30000')                // valor pagado
+            ->assertSee('2 de 10')               // 30.000 cubre 2 cuotas de 12.000
+            ->assertSee('$90000')                // saldo pendiente
+            ->assertSee('wa.me/573001234567', false); // con indicativo de Colombia
+    }
+
+    public function test_recibo_de_un_pago_viejo_muestra_el_saldo_de_ese_momento(): void
+    {
+        $u = $this->cobrador();
+        $p = $this->prestamo($u);
+        $s = app(PagoService::class);
+        $primero = $s->aplicar($p, 12000, today()->toDateString(), $u->id);
+        $s->aplicar($p, 24000, today()->toDateString(), $u->id);
+
+        $d = app(\App\Services\ReciboService::class)->datos($primero);
+        $this->assertSame(108000.0, $d['saldo']);
+        $this->assertSame(1, $d['cuotas_pagadas']);
+
+        $lineas = app(\App\Services\ReciboService::class)->lineasTermica($d);
+        foreach ($lineas as $l) {
+            $this->assertMatchesRegularExpression('/^[\x20-\x7E]*$/', $l['t']); // solo ASCII para la impresora
+        }
+    }
+
+    public function test_otro_cobrador_no_ve_el_recibo(): void
+    {
+        $a = $this->cobrador();
+        $b = $this->cobrador();
+        $p = $this->prestamo($a);
+        $pago = app(PagoService::class)->aplicar($p, 12000, today()->toDateString(), $a->id);
+
+        $this->actingAs($b)->get(route('pagos.recibo', $pago))->assertNotFound();
+    }
+
+    public function test_el_recibo_no_vuelve_a_sitios_externos(): void
+    {
+        $u = $this->cobrador();
+        $p = $this->prestamo($u);
+        $pago = app(PagoService::class)->aplicar($p, 12000, today()->toDateString(), $u->id);
+
+        $this->actingAs($u)->get(route('pagos.recibo', $pago).'?volver='.urlencode('https://malo.com'))
+            ->assertDontSee('https://malo.com', false)
+            ->assertSee(route('prestamos.show', $p->id), false);
+    }
 }
+
