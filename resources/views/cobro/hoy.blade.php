@@ -44,7 +44,7 @@
                     </button>
                     @if ($c->telefono_limpio)
                         <a class="btn btn-outline-secondary rounded-circle" href="tel:{{ $c->telefono_limpio }}"><i class="bi bi-telephone"></i></a>
-                        <a class="btn btn-outline-success rounded-circle" target="_blank" href="https://wa.me/{{ $c->telefono_limpio }}"><i class="bi bi-whatsapp"></i></a>
+                        <a class="btn btn-outline-success rounded-circle" target="_blank" href="https://wa.me/{{ $c->whatsapp }}"><i class="bi bi-whatsapp"></i></a>
                     @endif
                     <a class="btn btn-outline-primary rounded-circle" href="{{ route('prestamos.show', $p->id) }}"><i class="bi bi-eye"></i></a>
                 </div>

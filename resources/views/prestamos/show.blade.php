@@ -130,11 +130,14 @@
                 <div><strong>${{ number_format($pg->valor, 0, '', '') }}</strong>
                     <div class="small text-secondary">{{ $pg->fecha->format('d/m/Y') }} · {{ $pg->created_at->format('h:i a') }} · {{ $pg->user->name }}{{ $pg->nota ? ' · '.$pg->nota : '' }}</div>
                     @if ($pg->renovacion)<span class="badge badge-soft-primary"><i class="bi bi-arrow-repeat"></i> Renovación (sin efectivo)</span>@endif</div>
+                <div class="d-flex gap-1">
+                <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ route('pagos.recibo', $pg) }}"><i class="bi bi-receipt"></i> Recibo</a>
                 @if ($prestamo->estado !== 'anulado' && ! $pg->renovacion)
                     <form method="POST" action="{{ route('pagos.destroy', $pg) }}" data-motivo="¿Por qué deshaces este pago de ${{ number_format($pg->valor, 0, '', '') }}?">
                         @csrf @method('DELETE') <button class="btn btn-sm btn-outline-danger rounded-pill">Deshacer</button>
                     </form>
                 @endif
+                </div>
             </div>
         @empty
             <div class="text-secondary text-center">Sin pagos todavía.</div>

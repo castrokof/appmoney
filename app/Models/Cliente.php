@@ -36,4 +36,16 @@ class Cliente extends Model
     {
         return $this->telefono ? preg_replace('/\D+/', '', $this->telefono) : null;
     }
+
+    /** Número para wa.me: con indicativo del país si se guardó solo el celular local (ej. 3001234567 → 573001234567). */
+    public function getWhatsappAttribute(): ?string
+    {
+        $t = $this->telefono_limpio;
+        if (! $t) {
+            return null;
+        }
+        $indicativo = (string) config('cobros.indicativo', '57');
+
+        return strlen($t) === 10 && ! str_starts_with($t, $indicativo) ? $indicativo.$t : $t;
+    }
 }

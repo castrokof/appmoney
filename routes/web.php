@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('cuotas/{cuota}/fecha', [PrestamoController::class, 'moverCuota'])->name('cuotas.fecha');
 
     Route::post('prestamos/{prestamo}/pagos', [PagoController::class, 'store'])->name('pagos.store');
+    Route::get('pagos/{pago}/recibo', [PagoController::class, 'recibo'])->name('pagos.recibo');
     Route::delete('pagos/{pago}', [PagoController::class, 'destroy'])->name('pagos.destroy');
 
     Route::resource('gastos', GastoController::class)->only(['index', 'store', 'update', 'destroy']);

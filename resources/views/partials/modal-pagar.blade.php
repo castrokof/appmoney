@@ -55,7 +55,11 @@
                 nota: document.getElementById('pagoNota').value,
             }),
         });
-        if (r.ok) { location.reload(); return; }
+        if (r.ok) { // ir directo al recibo para enviarlo o imprimirlo
+            const j = await r.json().catch(() => ({}));
+            if (j.recibo_url) { location.href = j.recibo_url + '?volver=' + encodeURIComponent(location.href); return; }
+            location.reload(); return;
+        }
         const j = await r.json().catch(() => ({}));
         document.getElementById('pagoError').textContent =
             (j.errors && Object.values(j.errors).flat().join(' ')) || j.message || 'No se pudo registrar el pago.';
