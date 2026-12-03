@@ -36,28 +36,23 @@
 
     <div class="no-print" style="max-width: 340px; margin: 0 auto;">
         <div class="d-grid gap-2">
-            {{-- Foto del recibo por el menú Compartir del celular (WhatsApp → contacto). --}}
-            <button type="button" class="btn btn-success btn-lg fw-bold d-none" id="btnFoto">
-                <i class="bi bi-whatsapp"></i> Enviar foto por WhatsApp</button>
-            <button type="button" class="btn btn-outline-success fw-bold d-none" id="btnPdf">
-                <i class="bi bi-file-earmark-pdf"></i> Enviar PDF por WhatsApp</button>
-            <div class="small text-secondary text-center" id="ayudaCompartir">Se abre Compartir: elige WhatsApp y el contacto del cliente.</div>
-            {{-- Texto: con número abre el chat del cliente; sin número abre WhatsApp para buscar el contacto. --}}
-            <a class="btn btn-link btn-sm text-success" target="_blank" id="btnWhatsapp"
+            {{-- Envía la FOTO del recibo (menú Compartir → WhatsApp → contacto). Si el celular no puede compartir
+                 archivos, el enlace queda como respaldo y abre WhatsApp con el recibo en texto. --}}
+            <a class="btn btn-success btn-lg fw-bold" target="_blank" id="btnWhatsapp"
                data-sin-numero="{{ $d['telefono'] ? '0' : '1' }}"
                href="https://wa.me/{{ $d['telefono'] }}?text={{ rawurlencode($whatsapp) }}">
-                <i class="bi bi-chat-text"></i> o enviar como texto{{ $d['telefono'] ? ' al '.$d['telefono'] : '' }}</a>
-            @unless ($d['telefono'])
-                <div class="small text-secondary text-center">El cliente no tiene celular registrado: elige el contacto en WhatsApp.</div>
-            @endunless
-            <button type="button" class="btn btn-primary btn-lg fw-bold d-none" id="btnBluetooth">
-                <i class="bi bi-bluetooth"></i> Imprimir por Bluetooth</button>
-            <a class="btn btn-outline-primary btn-lg d-none" id="btnRawbt" href="#">
-                <i class="bi bi-printer"></i> Imprimir con RawBT</a>
-            <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
-                <i class="bi bi-file-earmark-pdf"></i> Imprimir / guardar PDF</button>
-            <button type="button" class="btn btn-outline-secondary d-none" id="btnCompartir">
-                <i class="bi bi-share"></i> Compartir</button>
+                <i class="bi bi-whatsapp"></i> Enviar por WhatsApp</a>
+            <div class="small text-secondary text-center" id="ayudaWhatsapp">
+                @if ($d['telefono'])Se abre WhatsApp con el recibo.@else El cliente no tiene celular registrado: elige el contacto en WhatsApp.@endif
+            </div>
+
+            {{-- Imprime el recibito: Bluetooth directo, RawBT (Android) o la impresión del navegador. --}}
+            <button type="button" class="btn btn-primary btn-lg fw-bold mt-2" id="btnImprimir">
+                <i class="bi bi-printer"></i> Imprimir recibo</button>
+            <div class="d-flex justify-content-center gap-3 small">
+                <a class="link-secondary d-none" id="btnRawbt" href="#">Imprimir con RawBT</a>
+                <a class="link-secondary" href="#" onclick="window.print(); return false;">Imprimir o guardar PDF</a>
+            </div>
             <a class="btn btn-link" href="{{ $volver }}"><i class="bi bi-arrow-left"></i> Volver</a>
         </div>
         <div class="small text-danger text-center mt-2" id="impError"></div>
@@ -137,29 +132,6 @@
         return cv;
     }
 
-    /** PDF de una página con la foto del recibo (ancho de 58 mm), armado a mano para no cargar librerías. */
-    function pdfRecibo(cv) {
-        const jpg = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]);
-        const W = 164.4, H = +(W * cv.height / cv.width).toFixed(2); // 58 mm en puntos
-        const objs = [
-            '<< /Type /Catalog /Pages 2 0 R >>',
-            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-            `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
-            `<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`,
-        ];
-        const cont = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
-        objs.push(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`);
-        let out = '%PDF-1.4\n';
-        const pos = [];
-        objs.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
-        const xref = out.length;
-        out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map((p) => String(p).padStart(10, '0') + ' 00000 n \n').join('');
-        out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-        const bytes = new Uint8Array(out.length);
-        for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xFF;
-        return new Blob([bytes], { type: 'application/pdf' });
-    }
-
     const error = (m) => document.getElementById('impError').textContent = m || '';
     let caracteristica = null;
 
@@ -175,7 +147,7 @@
 
     async function imprimirBluetooth() {
         error('');
-        const btn = document.getElementById('btnBluetooth');
+        const btn = document.getElementById('btnImprimir');
         btn.disabled = true;
         try {
             if (!caracteristica) {
@@ -199,7 +171,7 @@
         } catch (e) {
             caracteristica = null;
             if (e.name !== 'NotFoundError') { // NotFoundError = el usuario cerró el selector
-                error('No se pudo imprimir: ' + e.message + '. Si tu impresora es Bluetooth clásico usa «Imprimir con RawBT».');
+                error('No se pudo imprimir: ' + e.message + '. Si tu impresora es Bluetooth clásica usa «Imprimir con RawBT» (abajo).');
             }
         } finally {
             btn.disabled = false;
@@ -208,58 +180,51 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         const android = /android/i.test(navigator.userAgent);
-        const movil = android || /iphone|ipad|ipod/i.test(navigator.userAgent);
+        const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        const ayuda = document.getElementById('impAyuda');
+
+        // --- WhatsApp: foto del recibo ---
         const wa = document.getElementById('btnWhatsapp');
-        if (movil && wa.dataset.sinNumero === '1') { // abrir la app directo en «Enviar a…» para buscar el contacto
+        if ((android || ios) && wa.dataset.sinNumero === '1') { // respaldo en texto: abrir la app para buscar el contacto
             wa.href = 'whatsapp://send?text=' + encodeURIComponent(TEXTO);
             wa.removeAttribute('target');
         }
-        if (navigator.bluetooth) {
-            const b = document.getElementById('btnBluetooth');
-            b.classList.remove('d-none');
-            b.addEventListener('click', imprimirBluetooth);
-        }
-        if (android) { // RawBT imprime en impresoras Bluetooth clásicas (las que Chrome no ve)
-            const bytes = escpos();
-            let bin = '';
-            bytes.forEach((x) => bin += String.fromCharCode(x));
-            const r = document.getElementById('btnRawbt');
-            r.href = 'intent:base64,' + btoa(bin) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
-            r.classList.remove('d-none');
-        }
-        if (!navigator.bluetooth) {
-            document.getElementById('impAyuda').textContent = android
-                ? 'Para imprimir instala la app RawBT y empareja la impresora una vez.'
-                : (/iphone|ipad|ipod/i.test(navigator.userAgent)
-                    ? 'En iPhone, para imprimir abre la app en el navegador Bluefy (gratis) con una impresora Bluetooth BLE; o envía el recibo por WhatsApp.'
-                    : 'Este navegador no imprime por Bluetooth directo. Usa Chrome o envía el recibo por WhatsApp.');
-        }
-        // Foto y PDF: se preparan al cargar para que el toque abra Compartir al instante
         const cv = lienzoRecibo();
         window.reciboLienzo = cv; // útil para revisar el recibo desde la consola
-        const preparar = (blob, nombre, tipo, idBtn, textoDescarga) => {
-            const archivo = new File([blob], nombre, { type: tipo });
-            const btn = document.getElementById(idBtn);
-            btn.classList.remove('d-none');
-            if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-                btn.addEventListener('click', () => navigator.share({ files: [archivo] }).catch((e) => {
-                    if (e.name !== 'AbortError') error('No se pudo compartir: ' + e.message);
-                }));
-            } else { // computador: descargar el archivo para adjuntarlo en WhatsApp Web
-                btn.innerHTML = '<i class="bi bi-download"></i> ' + textoDescarga;
-                document.getElementById('ayudaCompartir').classList.add('d-none');
-                btn.addEventListener('click', () => {
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
+        cv.toBlob((blob) => {
+            if (!blob) return;
+            const foto = new File([blob], `recibo-${NUMERO}.png`, { type: 'image/png' });
+            if (!(navigator.canShare && navigator.canShare({ files: [foto] }))) return; // sin Compartir: queda el texto
+            document.getElementById('ayudaWhatsapp').textContent = 'Se envía la foto del recibo: elige WhatsApp y el contacto del cliente.';
+            wa.addEventListener('click', (e) => {
+                e.preventDefault();
+                navigator.share({ files: [foto] }).catch((err) => {
+                    if (err.name !== 'AbortError') error('No se pudo compartir la foto: ' + err.message);
                 });
-            }
-        };
-        cv.toBlob((b) => b && preparar(b, `recibo-${NUMERO}.png`, 'image/png', 'btnFoto', 'Descargar foto del recibo'), 'image/png');
-        preparar(pdfRecibo(cv), `recibo-${NUMERO}.pdf`, 'application/pdf', 'btnPdf', 'Descargar PDF del recibo');
-        if (navigator.share) {
-            const c = document.getElementById('btnCompartir');
-            c.classList.remove('d-none');
-            c.addEventListener('click', () => navigator.share({ title: 'Recibo de pago', text: TEXTO }).catch(() => {}));
+            });
+        }, 'image/png');
+
+        // --- Impresora ---
+        let rawbt = null;
+        if (android) { // RawBT imprime en impresoras Bluetooth clásicas (las que Chrome no ve)
+            let bin = '';
+            escpos().forEach((x) => bin += String.fromCharCode(x));
+            rawbt = 'intent:base64,' + btoa(bin) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+            const r = document.getElementById('btnRawbt');
+            r.href = rawbt;
+            if (navigator.bluetooth) r.classList.remove('d-none'); // alternativa si la impresora no es BLE
+        }
+        document.getElementById('btnImprimir').addEventListener('click', () => {
+            if (navigator.bluetooth) return imprimirBluetooth();
+            if (rawbt) { location.href = rawbt; return; }
+            window.print();
+        });
+        if (!navigator.bluetooth) {
+            ayuda.textContent = android
+                ? 'Para imprimir instala la app RawBT y empareja la impresora una vez.'
+                : (ios
+                    ? 'En iPhone, para imprimir en la impresora térmica abre la app en el navegador Bluefy (gratis) con una impresora BLE.'
+                    : '');
         }
     });
 })();
