@@ -758,5 +758,17 @@ class CobrosTest extends TestCase
             ->assertDontSee('https://malo.com', false)
             ->assertSee(route('prestamos.show', $p->id), false);
     }
+
+    public function test_recibo_sin_celular_deja_elegir_el_contacto_en_whatsapp(): void
+    {
+        $u = $this->cobrador();
+        $p = $this->prestamo($u); // cliente sin teléfono
+        $pago = app(PagoService::class)->aplicar($p, 12000, today()->toDateString(), $u->id);
+
+        $this->actingAs($u)->get(route('pagos.recibo', $pago))->assertOk()
+            ->assertSee('https://wa.me/?text=', false)
+            ->assertSee('data-sin-numero="1"', false)
+            ->assertSee('elige el contacto en WhatsApp');
+    }
 }
 

@@ -43,9 +43,14 @@
 
     <div class="no-print" style="max-width: 340px; margin: 0 auto;">
         <div class="d-grid gap-2">
+            {{-- Con número: abre el chat del cliente. Sin número: abre WhatsApp para buscar el contacto. --}}
             <a class="btn btn-success btn-lg fw-bold" target="_blank" id="btnWhatsapp"
+               data-sin-numero="{{ $d['telefono'] ? '0' : '1' }}"
                href="https://wa.me/{{ $d['telefono'] }}?text={{ rawurlencode($whatsapp) }}">
-                <i class="bi bi-whatsapp"></i> Enviar por WhatsApp{{ $d['telefono'] ? '' : ' (elegir contacto)' }}</a>
+                <i class="bi bi-whatsapp"></i> Enviar por WhatsApp</a>
+            @unless ($d['telefono'])
+                <div class="small text-secondary text-center">El cliente no tiene celular registrado: elige el contacto en WhatsApp.</div>
+            @endunless
             <button type="button" class="btn btn-primary btn-lg fw-bold d-none" id="btnBluetooth">
                 <i class="bi bi-bluetooth"></i> Imprimir por Bluetooth</button>
             <a class="btn btn-outline-primary btn-lg d-none" id="btnRawbt" href="#">
@@ -138,6 +143,12 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         const android = /android/i.test(navigator.userAgent);
+        const movil = android || /iphone|ipad|ipod/i.test(navigator.userAgent);
+        const wa = document.getElementById('btnWhatsapp');
+        if (movil && wa.dataset.sinNumero === '1') { // abrir la app directo en «Enviar a…» para buscar el contacto
+            wa.href = 'whatsapp://send?text=' + encodeURIComponent(TEXTO);
+            wa.removeAttribute('target');
+        }
         if (navigator.bluetooth) {
             const b = document.getElementById('btnBluetooth');
             b.classList.remove('d-none');
@@ -154,7 +165,9 @@
         if (!navigator.bluetooth) {
             document.getElementById('impAyuda').textContent = android
                 ? 'Para imprimir instala la app RawBT y empareja la impresora una vez.'
-                : 'Este navegador no imprime por Bluetooth directo (iPhone/Safari). Envía el recibo por WhatsApp.';
+                : (/iphone|ipad|ipod/i.test(navigator.userAgent)
+                    ? 'En iPhone, para imprimir abre la app en el navegador Bluefy (gratis) con una impresora Bluetooth BLE; o envía el recibo por WhatsApp.'
+                    : 'Este navegador no imprime por Bluetooth directo. Usa Chrome o envía el recibo por WhatsApp.');
         }
         if (navigator.share) {
             const c = document.getElementById('btnCompartir');
