@@ -50,6 +50,7 @@ class PagoController extends Controller
             'd' => $d,
             'whatsapp' => $recibos->textoWhatsapp($d),
             'lineas' => $recibos->lineasTermica($d),
+            'lineasImagen' => $recibos->lineas($d),
             'volver' => $this->volverSeguro($request->query('volver')) ?? route('prestamos.show', $pago->prestamo_id),
         ]);
     }
