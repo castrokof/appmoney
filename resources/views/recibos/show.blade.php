@@ -17,28 +17,15 @@
         }
     </style>
 
-    <div class="card card-soft ticket mb-3"><div class="card-body">
-        <div class="text-center fw-bold">{{ $d['empresa'] }}</div>
-        @if ($d['encabezado'])<div class="text-center small">{{ $d['encabezado'] }}</div>@endif
-        <div class="text-center fw-bold mt-1">RECIBO DE PAGO</div>
-        <div class="text-center">N.º {{ $d['numero'] }}</div>
+    <div class="card card-soft ticket mb-3"><div class="card-body text-center">
+        <div class="fw-bold">RECIBO DE PAGO</div>
         <div class="sep"></div>
-        <div class="fila"><span>Fecha:</span><span>{{ $d['fecha'] }} {{ $d['hora'] }}</span></div>
-        <div>Cliente: {{ $d['cliente'] }}</div>
-        @if ($d['documento'])<div class="fila"><span>Documento:</span><span>{{ $d['documento'] }}</span></div>@endif
-        <div class="fila"><span>Préstamo:</span><span>#{{ $d['prestamo'] }}</span></div>
-        <div class="fila"><span>Cuota:</span><span>{{ \App\Services\ReciboService::dinero($d['valor_cuota']) }}</span></div>
+        <div class="fw-bold">{{ $d['cuota_texto'] }}</div>
+        <div class="mt-2">VALOR PAGADO</div>
+        <div class="grande">{{ \App\Services\ReciboService::dinero($d['valor']) }}</div>
+        @if ($d['renovacion'])<div class="small">(Renovación, sin efectivo)</div>@endif
+        <div>Cobrador: {{ $d['cobrador'] }}</div>
         <div class="sep"></div>
-        <div class="text-center">VALOR PAGADO</div>
-        <div class="text-center grande">{{ \App\Services\ReciboService::dinero($d['valor']) }}</div>
-        @if ($d['renovacion'])<div class="text-center small">(Renovación, sin efectivo)</div>@endif
-        <div class="sep"></div>
-        <div class="fila"><span>Cuotas pagadas:</span><span>{{ $d['cuotas_pagadas'] }} de {{ $d['num_cuotas'] }}</span></div>
-        <div class="fila"><span>Saldo pendiente:</span><strong>{{ \App\Services\ReciboService::dinero($d['saldo']) }}</strong></div>
-        @if ($d['nota'])<div>Nota: {{ $d['nota'] }}</div>@endif
-        <div class="fila"><span>Cobrador:</span><span>{{ $d['cobrador'] }}</span></div>
-        <div class="sep"></div>
-        <div class="text-center">{{ $d['pie'] ?: 'Gracias por su pago' }}</div>
     </div></div>
 
     <div class="no-print" style="max-width: 340px; margin: 0 auto;">
@@ -48,11 +35,12 @@
                 <i class="bi bi-whatsapp"></i> Enviar foto por WhatsApp</button>
             <button type="button" class="btn btn-outline-success fw-bold d-none" id="btnPdf">
                 <i class="bi bi-file-earmark-pdf"></i> Enviar PDF por WhatsApp</button>
+            <div class="small text-secondary text-center" id="ayudaCompartir">Se abre Compartir: elige WhatsApp y el contacto del cliente.</div>
             {{-- Texto: con número abre el chat del cliente; sin número abre WhatsApp para buscar el contacto. --}}
-            <a class="btn btn-outline-success fw-bold" target="_blank" id="btnWhatsapp"
+            <a class="btn btn-link btn-sm text-success" target="_blank" id="btnWhatsapp"
                data-sin-numero="{{ $d['telefono'] ? '0' : '1' }}"
                href="https://wa.me/{{ $d['telefono'] }}?text={{ rawurlencode($whatsapp) }}">
-                <i class="bi bi-chat-text"></i> Enviar como texto{{ $d['telefono'] ? ' al '.$d['telefono'] : '' }}</a>
+                <i class="bi bi-chat-text"></i> o enviar como texto{{ $d['telefono'] ? ' al '.$d['telefono'] : '' }}</a>
             @unless ($d['telefono'])
                 <div class="small text-secondary text-center">El cliente no tiene celular registrado: elige el contacto en WhatsApp.</div>
             @endunless
@@ -76,7 +64,7 @@
 (() => {
     const LINEAS = @json($lineas);
     const LINEAS_IMG = @json($lineasImagen);
-    const NUMERO = @json($d['numero']);
+    const NUMERO = @json($d['numero']); // solo para el nombre del archivo
     const TEXTO = @json($whatsapp);
     const ANCHO = {{ \App\Services\ReciboService::ANCHO }};
     // Servicios BLE de las impresoras térmicas chinas más comunes (PT-210, MTP-II, Goojprt, Xprinter, etc.)
@@ -253,6 +241,7 @@
                 }));
             } else { // computador: descargar el archivo para adjuntarlo en WhatsApp Web
                 btn.innerHTML = '<i class="bi bi-download"></i> ' + textoDescarga;
+                document.getElementById('ayudaCompartir').classList.add('d-none');
                 btn.addEventListener('click', () => {
                     const a = document.createElement('a');
                     a.href = URL.createObjectURL(blob); a.download = nombre; a.click();

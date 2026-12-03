@@ -37,16 +37,16 @@ Config: `COBROS_BLOQUEAR_SIN_BASE=true|false` en `.env` (rechazar o solo adverti
 
 ## Recibo de pago
 
-Al registrar un pago se abre el recibo (fecha y hora, cliente, préstamo, valor pagado, cuotas pagadas, saldo y cobrador):
+Al registrar un pago se abre el recibo, solo con la cuota pagada (ej. «Cuota 1 de 20»), el valor pagado y el cobrador:
 
 - **Enviar foto / PDF por WhatsApp**: arma la imagen (o un PDF de 58 mm) del recibo y abre Compartir del celular → WhatsApp → contacto. En computador, la descarga para adjuntarla.
-- **Enviar como texto**: abre el chat del cliente con el recibo escrito; si no tiene teléfono, deja elegir el contacto.
+- **o enviar como texto**: abre el chat del cliente con el recibo escrito; si no tiene teléfono, deja elegir el contacto.
 - **Imprimir por Bluetooth**: Chrome en Android con impresora térmica BLE de 58 mm (ESC/POS). La impresora se recuerda.
 - **Imprimir con RawBT**: para impresoras Bluetooth clásicas (la mayoría de las baratas); instalar la app RawBT y emparejar una vez.
 - **iPhone**: Safari no tiene Bluetooth web; usar el navegador **Bluefy** (App Store) con impresora **BLE**. Las Bluetooth clásicas no funcionan con iPhone.
 - **Imprimir / PDF**: impresión normal del navegador, ajustada a 58 mm.
 
-`.env`: `COBROS_RECIBO_NOMBRE`, `COBROS_RECIBO_ENCABEZADO` (NIT o teléfono), `COBROS_RECIBO_PIE`, `COBROS_INDICATIVO` (57 por defecto).
+`.env`: `COBROS_INDICATIVO` (57 por defecto) para los enlaces de WhatsApp.
 
 ## Pruebas
 

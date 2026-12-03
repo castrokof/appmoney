@@ -701,39 +701,43 @@ class CobrosTest extends TestCase
         ]);
     }
 
-    public function test_registrar_pago_devuelve_el_recibo_con_los_datos(): void
+    public function test_registrar_pago_devuelve_el_recibo_con_cuota_valor_y_cobrador(): void
     {
         $u = $this->cobrador();
-        $cliente = Cliente::create(['user_id' => $u->id, 'nombres' => 'Rosa', 'apellidos' => 'Pérez', 'documento' => '123456', 'telefono' => '300 123 4567']);
+        $u->update(['name' => 'Pedro Cobrador']);
+        $cliente = Cliente::create(['user_id' => $u->id, 'nombres' => 'Rosa', 'apellidos' => 'Pérez', 'documento' => '9876501', 'telefono' => '300 123 4567']);
         $p = $this->prestamo($u, ['cliente_id' => $cliente->id]);
 
-        $r = $this->actingAs($u)->postJson(route('pagos.store', $p->id), ['valor' => 30000])->assertOk();
+        $r = $this->actingAs($u)->postJson(route('pagos.store', $p->id), ['valor' => 12000])->assertOk();
         $url = $r->json('recibo_url');
         $this->assertNotEmpty($url);
 
         $this->actingAs($u)->get($url)->assertOk()
             ->assertSee('RECIBO DE PAGO')
-            ->assertSee('Rosa Pérez')
-            ->assertSee('$30000')                // valor pagado
-            ->assertSee('2 de 10')               // 30.000 cubre 2 cuotas de 12.000
-            ->assertSee('$90000')                // saldo pendiente
+            ->assertSee('Cuota 1 de 10')
+            ->assertSee('$12000')
+            ->assertSee('Pedro Cobrador')
+            ->assertDontSee('9876501')           // ya no lleva documento ni saldo
+            ->assertDontSee('Saldo pendiente')
             ->assertSee('wa.me/573001234567', false); // con indicativo de Colombia
     }
 
-    public function test_recibo_de_un_pago_viejo_muestra_el_saldo_de_ese_momento(): void
+    public function test_recibo_dice_que_cuota_cubrio_cada_pago(): void
     {
         $u = $this->cobrador();
-        $p = $this->prestamo($u);
+        $p = $this->prestamo($u); // 10 cuotas de 12.000
         $s = app(PagoService::class);
-        $primero = $s->aplicar($p, 12000, today()->toDateString(), $u->id);
-        $s->aplicar($p, 24000, today()->toDateString(), $u->id);
+        $recibos = app(\App\Services\ReciboService::class);
 
-        $d = app(\App\Services\ReciboService::class)->datos($primero);
-        $this->assertSame(108000.0, $d['saldo']);
-        $this->assertSame(1, $d['cuotas_pagadas']);
+        $primero = $s->aplicar($p, 12000, today()->toDateString(), $u->id);  // cuota 1
+        $abono = $s->aplicar($p, 6000, today()->toDateString(), $u->id);     // mitad de la 2
+        $varias = $s->aplicar($p, 30000, today()->toDateString(), $u->id);   // termina la 2, la 3 y la 4
 
-        $lineas = app(\App\Services\ReciboService::class)->lineasTermica($d);
-        foreach ($lineas as $l) {
+        $this->assertSame('Cuota 1 de 10', $recibos->datos($primero)['cuota_texto']);
+        $this->assertSame('Abono a la cuota 2 de 10', $recibos->datos($abono)['cuota_texto']);
+        $this->assertSame('Cuotas 2 a 4 de 10', $recibos->datos($varias)['cuota_texto']);
+
+        foreach ($recibos->lineasTermica($recibos->datos($varias)) as $l) {
             $this->assertMatchesRegularExpression('/^[\x20-\x7E]*$/', $l['t']); // solo ASCII para la impresora
         }
     }

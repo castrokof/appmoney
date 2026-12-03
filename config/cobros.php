@@ -9,11 +9,4 @@ return [
 
     // Indicativo del país para los enlaces de WhatsApp cuando el teléfono se guardó sin él
     'indicativo' => env('COBROS_INDICATIVO', '57'),
-
-    // Datos que salen en el recibo de pago (impreso y por WhatsApp)
-    'recibo' => [
-        'nombre' => env('COBROS_RECIBO_NOMBRE'),          // por defecto APP_NAME
-        'encabezado' => env('COBROS_RECIBO_ENCABEZADO'), // ej. teléfono o NIT
-        'pie' => env('COBROS_RECIBO_PIE', 'Gracias por su pago'),
-    ],
 ];
