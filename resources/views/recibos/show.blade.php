@@ -43,11 +43,16 @@
 
     <div class="no-print" style="max-width: 340px; margin: 0 auto;">
         <div class="d-grid gap-2">
-            {{-- Con número: abre el chat del cliente. Sin número: abre WhatsApp para buscar el contacto. --}}
-            <a class="btn btn-success btn-lg fw-bold" target="_blank" id="btnWhatsapp"
+            {{-- Foto del recibo por el menú Compartir del celular (WhatsApp → contacto). --}}
+            <button type="button" class="btn btn-success btn-lg fw-bold d-none" id="btnFoto">
+                <i class="bi bi-whatsapp"></i> Enviar foto por WhatsApp</button>
+            <button type="button" class="btn btn-outline-success fw-bold d-none" id="btnPdf">
+                <i class="bi bi-file-earmark-pdf"></i> Enviar PDF por WhatsApp</button>
+            {{-- Texto: con número abre el chat del cliente; sin número abre WhatsApp para buscar el contacto. --}}
+            <a class="btn btn-outline-success fw-bold" target="_blank" id="btnWhatsapp"
                data-sin-numero="{{ $d['telefono'] ? '0' : '1' }}"
                href="https://wa.me/{{ $d['telefono'] }}?text={{ rawurlencode($whatsapp) }}">
-                <i class="bi bi-whatsapp"></i> Enviar por WhatsApp</a>
+                <i class="bi bi-chat-text"></i> Enviar como texto{{ $d['telefono'] ? ' al '.$d['telefono'] : '' }}</a>
             @unless ($d['telefono'])
                 <div class="small text-secondary text-center">El cliente no tiene celular registrado: elige el contacto en WhatsApp.</div>
             @endunless
@@ -70,6 +75,8 @@
 <script>
 (() => {
     const LINEAS = @json($lineas);
+    const LINEAS_IMG = @json($lineasImagen);
+    const NUMERO = @json($d['numero']);
     const TEXTO = @json($whatsapp);
     const ANCHO = {{ \App\Services\ReciboService::ANCHO }};
     // Servicios BLE de las impresoras térmicas chinas más comunes (PT-210, MTP-II, Goojprt, Xprinter, etc.)
@@ -93,6 +100,70 @@
         b.push(0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00, 0x1B, 0x61, 0x00);
         b.push(0x1B, 0x64, 0x04, 0x1D, 0x56, 0x01); // avanzar papel y cortar (si tiene cortador)
         return new Uint8Array(b);
+    }
+
+    /** Dibuja el recibo en un canvas (igual al de pantalla), para compartirlo como foto o PDF. */
+    function lienzoRecibo() {
+        const esc = 2, fs = 22, alto = 32, pad = 28, w = 420;
+        const filas = [];
+        for (const l of LINEAS_IMG) {
+            const ancho = l.g ? ANCHO / 2 : ANCHO;
+            for (let i = 0; i < Math.max(l.t.length, 1); i += ancho) filas.push({ ...l, t: l.t.slice(i, i + ancho) });
+        }
+        const h = pad * 2 + filas.reduce((s, f) => s + (f.g ? alto * 1.8 : alto), 0);
+        const cv = document.createElement('canvas');
+        cv.width = w * esc; cv.height = h * esc;
+        const cx = cv.getContext('2d');
+        cx.scale(esc, esc);
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+        cx.fillStyle = '#111'; cx.textBaseline = 'middle';
+        let y = pad;
+        for (const f of filas) {
+            const altoFila = f.g ? alto * 1.8 : alto;
+            const tam = f.g ? fs * 1.9 : fs;
+            cx.font = `${f.b || f.g ? 'bold ' : ''}${tam}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+            if (/^-+$/.test(f.t)) { // separador punteado
+                cx.strokeStyle = '#999'; cx.setLineDash([6, 5]);
+                cx.beginPath(); cx.moveTo(pad, y + altoFila / 2); cx.lineTo(w - pad, y + altoFila / 2); cx.stroke();
+            } else {
+                // Escala la letra para que ANCHO caracteres quepan exacto en el ancho útil (monoespaciada)
+                const anchoUtil = w - pad * 2;
+                const anchoChar = cx.measureText('M').width;
+                const max = (f.g ? ANCHO / 2 : ANCHO) * anchoChar;
+                cx.save();
+                const k = Math.min(1, anchoUtil / max);
+                cx.translate(f.a === 'c' ? w / 2 : pad, y + altoFila / 2);
+                cx.scale(k, 1);
+                cx.textAlign = f.a === 'c' ? 'center' : 'left';
+                cx.fillText(f.a === 'c' ? f.t.trim() : f.t, 0, 0);
+                cx.restore();
+            }
+            y += altoFila;
+        }
+        return cv;
+    }
+
+    /** PDF de una página con la foto del recibo (ancho de 58 mm), armado a mano para no cargar librerías. */
+    function pdfRecibo(cv) {
+        const jpg = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]);
+        const W = 164.4, H = +(W * cv.height / cv.width).toFixed(2); // 58 mm en puntos
+        const objs = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+            `<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`,
+        ];
+        const cont = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+        objs.push(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`);
+        let out = '%PDF-1.4\n';
+        const pos = [];
+        objs.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+        const xref = out.length;
+        out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map((p) => String(p).padStart(10, '0') + ' 00000 n \n').join('');
+        out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+        const bytes = new Uint8Array(out.length);
+        for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+        return new Blob([bytes], { type: 'application/pdf' });
     }
 
     const error = (m) => document.getElementById('impError').textContent = m || '';
@@ -169,6 +240,27 @@
                     ? 'En iPhone, para imprimir abre la app en el navegador Bluefy (gratis) con una impresora Bluetooth BLE; o envía el recibo por WhatsApp.'
                     : 'Este navegador no imprime por Bluetooth directo. Usa Chrome o envía el recibo por WhatsApp.');
         }
+        // Foto y PDF: se preparan al cargar para que el toque abra Compartir al instante
+        const cv = lienzoRecibo();
+        window.reciboLienzo = cv; // útil para revisar el recibo desde la consola
+        const preparar = (blob, nombre, tipo, idBtn, textoDescarga) => {
+            const archivo = new File([blob], nombre, { type: tipo });
+            const btn = document.getElementById(idBtn);
+            btn.classList.remove('d-none');
+            if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+                btn.addEventListener('click', () => navigator.share({ files: [archivo] }).catch((e) => {
+                    if (e.name !== 'AbortError') error('No se pudo compartir: ' + e.message);
+                }));
+            } else { // computador: descargar el archivo para adjuntarlo en WhatsApp Web
+                btn.innerHTML = '<i class="bi bi-download"></i> ' + textoDescarga;
+                btn.addEventListener('click', () => {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
+                });
+            }
+        };
+        cv.toBlob((b) => b && preparar(b, `recibo-${NUMERO}.png`, 'image/png', 'btnFoto', 'Descargar foto del recibo'), 'image/png');
+        preparar(pdfRecibo(cv), `recibo-${NUMERO}.pdf`, 'application/pdf', 'btnPdf', 'Descargar PDF del recibo');
         if (navigator.share) {
             const c = document.getElementById('btnCompartir');
             c.classList.remove('d-none');

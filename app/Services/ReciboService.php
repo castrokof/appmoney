@@ -75,11 +75,17 @@ class ReciboService
         return implode("\n", $l);
     }
 
+    /** Líneas para impresora térmica ESC/POS, sin tildes (muchas impresoras baratas no traen la tabla de caracteres). */
+    public function lineasTermica(array $d): array
+    {
+        return array_map(fn ($x) => ['t' => Str::ascii($x['t'])] + $x, $this->lineas($d));
+    }
+
     /**
-     * Líneas para impresora térmica ESC/POS, sin tildes (muchas impresoras baratas no traen la tabla de caracteres).
+     * Contenido del recibo línea por línea (para la imagen y la impresora), ajustado a ANCHO caracteres.
      * Cada línea: ['t' => texto, 'a' => 'c'|'l', 'b' => negrita, 'g' => doble tamaño].
      */
-    public function lineasTermica(array $d): array
+    public function lineas(array $d): array
     {
         $sep = ['t' => str_repeat('-', self::ANCHO)];
         $par = fn (string $k, string $v) => ['t' => self::par($k, $v)];
@@ -96,7 +102,7 @@ class ReciboService
         if ($d['documento']) {
             $l[] = $par('Documento:', (string) $d['documento']);
         }
-        $l[] = $par('Prestamo:', '#'.$d['prestamo']);
+        $l[] = $par('Préstamo:', '#'.$d['prestamo']);
         $l[] = $par('Cuota:', self::dinero($d['valor_cuota']));
         $l[] = $sep;
         $l[] = ['t' => 'VALOR PAGADO', 'a' => 'c'];
@@ -111,7 +117,7 @@ class ReciboService
         $l[] = $sep;
         $l[] = ['t' => $d['pie'] ?: 'Gracias por su pago', 'a' => 'c'];
 
-        return array_map(fn ($x) => ['t' => Str::ascii($x['t'])] + $x + ['a' => 'l', 'b' => false, 'g' => false], $l);
+        return array_map(fn ($x) => $x + ['a' => 'l', 'b' => false, 'g' => false], $l);
     }
 
     public static function dinero(float|int|string $v): string
